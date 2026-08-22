@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Lưu Trữ Video Firebase</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="max-w-xl w-full bg-gray-800 p-6 rounded-xl shadow-lg">
+        <h1 class="text-2xl font-bold mb-4 text-center">Tải & Xem Video Lên Firebase</h1>
+        
+        <!-- Form Upload Video -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium mb-2">Chọn file video (Tối đa 5GB/file):</label>
+            <input type="file" id="videoFile" accept="video/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer mb-3">
+            
+            <button onclick="uploadVideo()" class="w-full bg-green-600 hover:bg-green-700 py-2 rounded font-medium cursor-pointer">Bắt đầu Upload</button>
+            
+            <!-- Thanh tiến trình -->
+            <div class="mt-4 hidden" id="progressContainer">
+                <div class="flex justify-between text-sm mb-1">
+                    <span id="progressText">Đang tải lên...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="w-full bg-gray-700 rounded-full h-2.5">
+                    <div id="progressBar" class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trình phát video sau khi tải lên xong -->
+        <div class="relative aspect-video bg-black rounded-lg overflow-hidden flex items-center justify-center">
+            <video id="myVideo" controls class="w-full h-full hidden">
+                Trình duyệt của bạn không hỗ trợ thẻ video.
+            </video>
+            <p id="placeholderText" class="text-gray-500">Chưa có video nào được chọn để phát</p>
+        </div>
+    </div>
+
+    <!-- Gọi code xử lý Firebase -->
+    <script type="module">
+        import { storage } from './firebase-config.js';
+        import { ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+        window.uploadVideo = function() {
+            const fileInput = document.getElementById('videoFile');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                alert("Vui lòng chọn một file video!");
+                return;
+            }
+
+            // Tạo đường dẫn lưu trên Firebase Storage
+            const storageRef = ref(storage, 'videos/' + Date.now() + '_' + file.name);
+            const uploadTask = uploadBytesResumable(storageRef, file);
+
+            // Hiển thị thanh tiến trình
+            document.getElementById('progressContainer').classList.remove('hidden');
+
+            uploadTask.on('state_changed', 
+                (snapshot) => {
+                    // Tính phần trăm upload
+                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                    document.getElementById('progressBar').style.width = progress + '%';
+                    document.getElementById('progressPercent').innerText = Math.round(progress) + '%';
+                }, 
+                (error) => {
+                    alert("Lỗi upload: " + error.message);
+                }, 
+                () => {
+                    // Upload thành công, lấy link phát video
+                    getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
+                        alert("Upload thành công!");
+                        const video = document.getElementById('myVideo');
+                        const placeholder = document.getElementById('placeholderText');
+                        
+                        video.src = downloadURL;
+                        video.classList.remove('hidden');
+                        placeholder.classList.add('hidden');
+                        video.load();
+                    });
+                }
+            );
+        }
+    </script>
+</body>
+</html>
+
