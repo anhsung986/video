@@ -14,9 +14,16 @@
         <!-- Form Upload Video -->
         <div class="mb-6">
             <label class="block text-sm font-medium mb-2">Chọn file video (Tối đa 5GB/file):</label>
-            <input type="file" id="videoFile" accept="video/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer mb-3">
             
-            <button onclick="uploadVideo()" class="w-full bg-green-600 hover:bg-green-700 py-2 rounded font-medium cursor-pointer">Bắt đầu Upload</button>
+            <!-- Thêm sự kiện onchange để gọi hàm kiểm tra dung lượng -->
+            <input type="file" id="videoFile" accept="video/*" onchange="checkFileSize()" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer mb-2">
+            
+            <!-- Hiển thị dung lượng file vừa chọn -->
+            <div id="fileInfo" class="text-sm text-gray-300 mb-3 hidden">
+                📦 Dung lượng file: <span id="fileSizeText" class="font-bold text-yellow-400"></span>
+            </div>
+
+            <button id="uploadBtn" onclick="uploadVideo()" class="w-full bg-green-600 hover:bg-green-700 py-2 rounded font-medium cursor-pointer">Bắt đầu Upload</button>
             
             <!-- Thanh tiến trình -->
             <div class="mt-4 hidden" id="progressContainer">
@@ -39,11 +46,47 @@
         </div>
     </div>
 
-    <!-- Gọi code xử lý Firebase -->
+    <!-- Gọi code xử lý Firebase và Kiểm tra dung lượng -->
     <script type="module">
         import { storage } from './firebase-config.js';
         import { ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 
+        // Hàm kiểm tra dung lượng file khi người dùng chọn
+        window.checkFileSize = function() {
+            const fileInput = document.getElementById('videoFile');
+            const fileInfo = document.getElementById('fileInfo');
+            const fileSizeText = document.getElementById('fileSizeText');
+            const uploadBtn = document.getElementById('uploadBtn');
+
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const sizeInBytes = file.size;
+                let sizeFormatted = "";
+
+                // Tính toán hiển thị MB hay GB
+                if (sizeInBytes >= 1024 * 1024 * 1024) {
+                    // Nếu lớn hơn hoặc bằng 1 GB
+                    const sizeInGB = (sizeInBytes / (1024 * 1024 * 1024)).toFixed(2);
+                    sizeFormatted = sizeInGB + " GB";
+                } else {
+                    // Nếu nhỏ hơn 1 GB thì hiển thị MB
+                    const sizeInMB = (sizeInBytes / (1024 * 1024)).toFixed(2);
+                    sizeFormatted = sizeInMB + " MB";
+                }
+
+                fileInfo.classList.remove('hidden');
+                fileSizeText.innerText = sizeFormatted;
+
+                // Cảnh báo nếu vượt quá giới hạn 5GB của Firebase Storage miễn phí
+                if (sizeInBytes > 5 * 1024 * 1024 * 1024) {
+                    alert("⚠️ Cảnh báo: File của bạn lớn hơn 5GB! Firebase Storage bản miễn phí sẽ không cho phép tải lên file vượt quá 5GB.");
+                }
+            } else {
+                fileInfo.classList.add('hidden');
+            }
+        }
+
+        // Hàm upload video lên Firebase
         window.uploadVideo = function() {
             const fileInput = document.getElementById('videoFile');
             const file = fileInput.files[0];
@@ -62,7 +105,6 @@
 
             uploadTask.on('state_changed', 
                 (snapshot) => {
-                    // Tính phần trăm upload
                     const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
                     document.getElementById('progressBar').style.width = progress + '%';
                     document.getElementById('progressPercent').innerText = Math.round(progress) + '%';
@@ -71,7 +113,6 @@
                     alert("Lỗi upload: " + error.message);
                 }, 
                 () => {
-                    // Upload thành công, lấy link phát video
                     getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
                         alert("Upload thành công!");
                         const video = document.getElementById('myVideo');
@@ -88,4 +129,3 @@
     </script>
 </body>
 </html>
-
